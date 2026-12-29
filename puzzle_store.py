@@ -256,6 +256,8 @@ def import_bank(source, batch_size=5000, max_puzzles=None, progress=None, *, cac
                     break
                 processed += 1
                 try:
+                    if any(item[field] is None for field in required):
+                        raise ValueError('missing field')
                     puzzle_id = item['PuzzleId']
                     if not puzzle_id.isalnum() or not 1 <= len(puzzle_id) <= 20:
                         raise ValueError('id')

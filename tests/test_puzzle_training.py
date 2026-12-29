@@ -56,6 +56,23 @@ def test_streaming_import_idempotent_and_shared_selector(store):
     assert p['solution']==['g1f3','b8c6','f1b5']
 
 
+def test_import_skips_short_rows_and_keeps_surrounding_puzzles(tmp_path,monkeypatch):
+    monkeypatch.setenv('CHESSGYM_PUZZLE_BANK',str(tmp_path/'bank.sqlite3'))
+    source=tmp_path/'short.csv'
+    with source.open('w',encoding='utf-8',newline='') as stream:
+        writer=csv.writer(stream)
+        writer.writerow(['PuzzleId','FEN','Moves','Rating','Themes','GameUrl','OpeningTags'])
+        fields=[chess.STARTING_FEN,'e2e4 e7e5',1250,'opening','']
+        writer.writerow(['First',*fields])
+        writer.writerow(['NoMoves',chess.STARTING_FEN])
+        writer.writerow(['NoUrl',*fields[:-1]])
+        writer.writerow(['Last',*fields])
+    result=bank.import_bank(source)
+    assert (result['processed'],result['imported'],result['rejected'])==(4,2,2)
+    assert bank.bank_stats()['status']=='ready'
+    assert {p['id'] for p in bank.search_puzzles()}=={'First','Last'}
+
+
 def test_first_wrong_once_idempotent_then_continue(store):
     a=start();r=action(a,'d7d5');a=r['attempt']
     assert not r['correct'] and a['failed'] and a['status']=='active'
